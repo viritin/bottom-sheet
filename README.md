@@ -1,0 +1,127 @@
+# Bottom Sheet for Vaadin
+
+A Vaadin Flow wrapper for [pure-web-bottom-sheet](https://github.com/viliket/pure-web-bottom-sheet),
+a bottom sheet web component that moves with native CSS scroll snapping and
+uses the native `<dialog>` element and Popover API.
+
+## Installation
+
+```xml
+<dependency>
+    <groupId>in.virit</groupId>
+    <artifactId>bottom-sheet</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
+Requires Vaadin 25.4+ and Java 21. Snapshot builds are in the Central
+snapshot repository:
+
+```xml
+<repository>
+    <id>central-snapshots</id>
+    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+    <releases><enabled>false</enabled></releases>
+    <snapshots><enabled>true</enabled></snapshots>
+</repository>
+```
+
+## Usage
+
+### ResponsiveDetailLayout
+
+The easy way for responsive apps: a main component (Grid, chart, map...) and
+a detail. On a wide landscape screen the detail is next to the main component,
+on a portrait or narrow one (phones) it rises from the bottom in a resizable
+bottom sheet. The mode follows the size of the layout, observed with
+Viritin's `ResizeObserver`.
+
+```java
+var layout = new ResponsiveDetailLayout(grid, form);
+layout.closeDetail();
+grid.asSingleSelect().addValueChangeListener(e -> {
+    if (e.getValue() == null) {
+        layout.closeDetail();
+    } else {
+        form.setPerson(e.getValue());
+        layout.setDetailTitle(e.getValue().name());
+        layout.openDetail();
+    }
+});
+layout.addDetailDismissListener(e -> grid.deselectAll()); // X button or swiped away
+layout.addModeChangeListener(e -> /* e.g. hide grid columns on phones */);
+```
+
+The detail has a header with a title, an optional subtitle
+(`setDetailSubtitle`), your own components (`setDetailHeaderComponents`) and a
+close (X) button. It stays on top of the detail, also in the bottom sheet when
+the content scrolls. For a detail that is always there, like the info panel of
+a map, use `setDetailDismissible(false)`: no X button and no swipe to close.
+`setDetailPosition(DetailPosition.START)` puts the detail on the left. Tune with `setSideBySideMinWidth(px)`
+(default 800), `setDetailWidth("400px")`, `setSnapPoints(...)` and
+`setInitialSnapPoint(...)`.
+
+### Low level components
+
+An always visible sheet, e.g. over a map:
+
+```java
+BottomSheet sheet = new BottomSheet(new Paragraph("Content"));
+sheet.setSnapPoints("75%", "50%", "25%"); // top to bottom
+sheet.setInitialSnapPoint("50%");
+sheet.setHeader(new H2("Header"));
+add(sheet);
+```
+
+A modal sheet, closed by swiping down, clicking the backdrop or Escape.
+Like Vaadin's Dialog, it attaches itself to the UI when opened:
+
+```java
+BottomSheetDialog dialog = new BottomSheetDialog(new Paragraph("Content"));
+dialog.setSnapPoints("50%");
+dialog.setInitialSnapPoint("50%");
+dialog.addCloseListener(e -> Notification.show("Closed"));
+dialog.open(); // or openNonModal()
+```
+
+A light-dismiss sheet using the Popover API:
+
+```java
+BottomSheet sheet = new BottomSheet(content);
+sheet.setPopover(true);
+sheet.setSwipeToDismiss(true);
+add(sheet);
+button.addClickListener(e -> sheet.showPopover());
+```
+
+The web component moves the sheet by scrolling: touch drags it natively,
+a mouse wheel or trackpad scrolls it. This add-on also lets the user drag it
+with a mouse, from the header and footer by default
+(`setMouseDrag(MouseDrag.HEADER | SHEET)`, `null` to disable). This follows
+the not yet merged [pure-web-bottom-sheet#18](https://github.com/viliket/pure-web-bottom-sheet/pull/18).
+
+Other features: `snapToPoint(index)`, `addSnapPositionChangeListener`,
+nested scroll (`setNestedScroll`, `setExpandToScroll`), `setContentHeight`,
+and `setSheetMaxHeight` / `setSheetBackground` / `setSheetBorderRadius`.
+
+Browser support follows the web component: Chrome/Edge 121+, Firefox 123+,
+Safari 18.2+.
+
+## Development
+
+Run `TestServer` from the IDE and open http://localhost:8080/ for the demos,
+Java versions of the web component's own examples. The same demos are also
+inside an AppLayout with a menu at http://localhost:8080/app/non-dismissible.
+
+Tests: `mvn test` runs the unit tests. The browser tests (`*IT`) run headed
+by default: `mvn test -Dtest='*Test,*IT'`, add `-Dheadless=true` for CI.
+
+Snapshots: `mvn deploy` (needs Central Portal credentials for server id
+`central` in `~/.m2/settings.xml`). Releases: `mvn release:prepare release:perform`,
+which signs and publishes using the `release` profile of the parent pom.
+
+## License
+
+Apache 2.0. The wrapped web component, installed from npm,
+[pure-web-bottom-sheet](https://github.com/viliket/pure-web-bottom-sheet) by
+Vili Ketonen, is MIT licensed.

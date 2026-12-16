@@ -1,0 +1,272 @@
+package in.virit.it;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Mouse;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import in.virit.bottomsheet.demo.Demos;
+import in.virit.mopo.Mopo;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Browser tests against the demo views. Headed by default, run with
+ * -Dheadless=true for CI.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+public class BottomSheetIT {
+
+    @Value("${local.server.port}")
+    private int port;
+
+    static Playwright playwright = Playwright.create();
+
+    private Browser browser;
+    private Page page;
+    private Mopo mopo;
+
+    @BeforeEach
+    public void setup() {
+        browser = playwright.chromium()
+                .launch(new BrowserType.LaunchOptions()
+                        .setHeadless(Boolean.getBoolean("headless"))
+                );
+        page = browser.newPage();
+        page.setDefaultTimeout(10000); // die faster if needed
+        mopo = new Mopo(page);
+    }
+
+    @AfterEach
+    public void closePlaywright() {
+        page.close();
+        browser.close();
+    }
+
+    private void open(String view) {
+        open(view, "h1");
+    }
+
+    private void open(String view, String readySelector) {
+        page.navigate("http://localhost:" + port + "/" + view);
+        // the first visit in dev mode may wait for the frontend build
+        page.locator(readySelector).waitFor(new Locator.WaitForOptions().setTimeout(60000));
+        mopo.waitForConnectionToSettle();
+    }
+
+    /**
+     * Waits for the open transition of the dialog sheet. Clicking while the
+     * sheet moves can scroll the sheet itself, which may swipe-dismiss it.
+     */
+    private void waitForSheetDialogOpen() {
+        page.waitForFunction("""
+                () => {
+                  const d = document.querySelector('bottom-sheet-dialog-manager dialog[open]');
+                  return d && getComputedStyle(d).getPropertyValue('translate') === '0px';
+                }""");
+    }
+
+    @Test
+    public void smokeTestAllTestUIs() {
+        String rootUrl = "http://localhost:" + port + "/";
+        mopo.getViewsReportedByDevMode(browser, rootUrl).forEach(viewName -> {
+            page.navigate(rootUrl + viewName);
+            mopo.assertNoJsErrors();
+            System.out.println("Checked %s and it contained no JS errors.".formatted(viewName));
+        });
+    }
+
+    @Test
+    public void smokeTestAppLayoutViews() {
+        Demos.ALL.forEach(demo -> {
+            open(demo.appPath(), "vaadin-side-nav-item[current]");
+            assertThat(page.locator("vaadin-side-nav-item[current]")).hasAttribute("path", demo.appPath());
+            mopo.assertNoJsErrors();
+        });
+    }
+
+    @Test
+    public void elementsAreRegistered() {
+        open("non-dismissible");
+        assertThat(page.locator("bottom-sheet")).isVisible();
+        assertThat(page.locator("bottom-sheet").getByText("Custom header")).isVisible();
+        Object defined = page.evaluate("() => !!customElements.get('bottom-sheet') && !!customElements.get('bottom-sheet-dialog-manager')");
+        assertEquals(Boolean.TRUE, defined);
+    }
+
+    @Test
+    public void modalOpensAndClosesFromServer() {
+        open("dialog");
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet")).first().click();
+        Locator dialog = page.locator("bottom-sheet-dialog-manager dialog");
+        assertThat(dialog).hasAttribute("open", "");
+        waitForSheetDialogOpen();
+        assertThat(page.locator("dialog bottom-sheet").getByText("Custom header")).isVisible();
+
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Close from the server")).click();
+        assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
+        // auto attached dialog is removed after the close transition
+        assertThat(page.locator("bottom-sheet-dialog-manager")).hasCount(0);
+    }
+
+    @Test
+    public void escapeClosesModalAndNotifiesServer() {
+        open("dialog");
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet")).first().click();
+        assertThat(page.locator("bottom-sheet-dialog-manager dialog")).hasAttribute("open", "");
+        page.keyboard().press("Escape");
+        assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
+    }
+
+    @Test
+    public void snapToPointReportsSnapPosition() {
+        open("snap-to-point");
+        page.locator("bottom-sheet vaadin-button", new Page.LocatorOptions().setHasText("4")).click();
+        assertThat(page.locator("#current-state")).hasText("snapIndex=4 state=EXPANDED");
+        page.locator("bottom-sheet vaadin-button", new Page.LocatorOptions().setHasText("1")).click();
+        assertThat(page.locator("#current-state")).hasText("snapIndex=1 state=PARTIALLY_EXPANDED");
+    }
+
+    @Test
+    public void mouseDragFromHeaderResizesSheet() {
+        open("snap-to-point");
+        Locator sheet = page.locator("bottom-sheet");
+        Locator title = sheet.getByText("snapToPoint example");
+        double sheetTopBefore = title.boundingBox().y;
+
+        // drag the header up by 200px with the mouse
+        var box = title.boundingBox();
+        double x = box.x + box.width / 2;
+        double y = box.y + box.height / 2;
+        page.mouse().move(x, y);
+        page.mouse().down();
+        page.mouse().move(x, y - 100, new Mouse.MoveOptions().setSteps(5));
+        page.mouse().move(x, y - 200, new Mouse.MoveOptions().setSteps(5));
+        page.mouse().up();
+
+        assertThat(page.locator("#current-state")).not().hasText("snapIndex=2 state=PARTIALLY_EXPANDED");
+        assertTrue(title.boundingBox().y < sheetTopBefore - 50,
+                "sheet should have moved up");
+    }
+
+    @Test
+    public void mouseDragDownDismissesModal() {
+        open("dialog");
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet")).first().click();
+        waitForSheetDialogOpen();
+
+        var box = page.locator("dialog bottom-sheet").getByText("Custom header").boundingBox();
+        double x = box.x + box.width / 2;
+        double y = box.y + box.height / 2;
+        page.mouse().move(x, y);
+        page.mouse().down();
+        page.mouse().move(x, y + 600, new Mouse.MoveOptions().setSteps(20));
+        page.mouse().up();
+
+        assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
+    }
+
+    @Test
+    public void responsiveDetailLayoutFollowsSize() {
+        page.setViewportSize(1280, 720);
+        open("grid-detail", "vaadin-grid");
+        Locator form = page.locator("vaadin-text-field").first();
+        assertThat(page.locator("vaadin-grid")).isVisible();
+        assertThat(form).isHidden();
+
+        page.locator("vaadin-grid-cell-content").getByText("Aino Korhonen").first().click();
+        assertThat(form).isVisible();
+        // beside the grid, not in a sheet
+        assertThat(page.locator("dialog[open]")).hasCount(0);
+
+        // rotate to a phone in portrait
+        page.setViewportSize(400, 800);
+        assertThat(page.locator("bottom-sheet-dialog-manager dialog")).hasAttribute("open", "");
+        waitForSheetDialogOpen();
+        assertThat(page.locator("dialog bottom-sheet vaadin-text-field").first()).isVisible();
+
+        // swipe the sheet away with a mouse drag, the grid selection is cleared
+        var box = page.locator("dialog bottom-sheet .detail-header h2").boundingBox();
+        page.mouse().move(box.x + 10, box.y - 20);
+        page.mouse().down();
+        page.mouse().move(box.x + 10, box.y + 700, new Mouse.MoveOptions().setSteps(20));
+        page.mouse().up();
+        assertThat(page.locator("bottom-sheet-dialog-manager dialog")).not().hasAttribute("open", "");
+        assertThat(page.locator("vaadin-grid-row[selected]")).hasCount(0);
+
+        // back to landscape: detail stays closed
+        page.setViewportSize(1280, 720);
+        assertThat(form).isHidden();
+
+        // the X button in the detail header closes it and clears the selection
+        page.locator("vaadin-grid-cell-content").getByText("Helmi Korhonen").first().click();
+        assertThat(page.locator(".detail-header h2")).hasText("Helmi Korhonen");
+        page.locator(".detail-close").click();
+        assertThat(form).isHidden();
+        assertThat(page.locator("vaadin-grid-row[selected]")).hasCount(0);
+    }
+
+    @Test
+    public void worksInsideAppLayoutOnPhone() {
+        page.setViewportSize(400, 800);
+        open("app/grid-detail", "vaadin-grid");
+        page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
+        assertThat(page.locator("bottom-sheet-dialog-manager dialog")).hasAttribute("open", "");
+        waitForSheetDialogOpen();
+
+        // the menu opens over the sheet and navigating away removes the sheet
+        page.locator("vaadin-drawer-toggle").click();
+        page.locator("vaadin-side-nav-item", new Page.LocatorOptions().setHasText("Modal bottom sheet (using dialog)")).click();
+        assertThat(page.locator("h1")).hasText("Modal bottom sheet (using dialog)");
+        assertThat(page.locator("bottom-sheet-dialog-manager")).hasCount(0);
+
+        // a modal sheet opened in the app shell
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet")).first().click();
+        waitForSheetDialogOpen();
+        page.keyboard().press("Escape");
+        assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
+    }
+
+    @Test
+    public void responsiveDetailLayoutIsSideBySideInAppLayoutOnDesktop() {
+        page.setViewportSize(1280, 720);
+        open("app/grid-detail", "vaadin-grid");
+        page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
+        assertThat(page.locator("vaadin-text-field").first()).isVisible();
+        assertThat(page.locator("dialog[open]")).hasCount(0);
+    }
+
+    @Test
+    public void popoverOpensAndLightDismisses() {
+        open("popover");
+        Locator first = page.locator("bottom-sheet[aria-label='Bottom sheet 1']");
+        assertThat(first).isHidden();
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open popover")).click();
+        assertThat(first).isVisible();
+        page.keyboard().press("Escape");
+        assertThat(first).isHidden();
+    }
+
+    @Test
+    public void overlayComponentsWorkInModalSheet() {
+        open("form");
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Edit person")).click();
+        waitForSheetDialogOpen();
+
+        page.locator("vaadin-text-field input").fill("Jorma");
+        page.locator("vaadin-combo-box input").click();
+        page.locator("vaadin-combo-box-item", new Page.LocatorOptions().setHasText("Germany")).click();
+        assertThat(page.locator("vaadin-combo-box input")).hasValue("Germany");
+
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Save")).click();
+        assertThat(page.locator("vaadin-notification-card").getByText("Saved Jorma from Germany")).isVisible();
+    }
+}

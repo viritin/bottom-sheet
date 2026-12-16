@@ -1,0 +1,24 @@
+/*
+ * Demo look: the Aura theme in warm, paper-like colors with serif headings,
+ * in the style of the Kosan hiking app.
+ */
+:root {
+  --aura-background-color-light: #f4efe6;
+  --aura-accent-color-light: #3f6b4a;
+  /* a flat background instead of Aura's gradient */
+  --aura-app-background: var(--aura-background-color);
+  --demo-surface: #fbf8f2;
+  --demo-tile: #efe9de;
+  --demo-rust: #c0553a;
+  --demo-heading-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+h1, h2, h3 {
+  font-family: var(--demo-heading-font);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+bottom-sheet {
+  --sheet-background: var(--demo-surface);
+}
