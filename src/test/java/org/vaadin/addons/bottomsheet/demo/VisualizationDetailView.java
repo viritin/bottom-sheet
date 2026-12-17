@@ -72,6 +72,7 @@ public class VisualizationDetailView extends ResponsiveDetailLayout {
         HikeDetails() {
             add(new StatTiles(), new ElevationProfile(), new H3("Day 1 → Loppu"),
                     new Span("16.0 km   ↑ 173 m   ↓ 167 m   4 h 18 min"));
+            setPadding(false);
         }
     }
 

@@ -1,0 +1,84 @@
+/*
+ * Default appearance of ResponsiveDetailLayout. The selectors are wrapped in
+ * :where() for zero specificity, so any selector in the application theme
+ * overrides them.
+ */
+
+:where(.responsive-detail-layout) {
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+:where(.responsive-detail-layout-main) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+}
+
+/* The main component fills its area unless it has a size of its own. */
+:where(.responsive-detail-layout-main) > :where(*) {
+  width: 100%;
+  height: 100%;
+}
+
+:where(.responsive-detail-layout-side) {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--responsive-detail-layout-detail-width, 400px);
+  height: 100%;
+  /* the same inline padding as the sheet parts get from bottom-sheet.css */
+  padding-inline: var(--bottom-sheet-padding, var(--vaadin-padding-m, 1rem));
+  border-inline-start: 1px solid var(--vaadin-border-color-secondary, rgba(0, 0, 0, 0.1));
+}
+
+:where(.responsive-detail-layout[detail-position="start"] > .responsive-detail-layout-side) {
+  border-inline-start: none;
+  border-inline-end: 1px solid var(--vaadin-border-color-secondary, rgba(0, 0, 0, 0.1));
+}
+
+:where(.responsive-detail-layout-side-content) {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding-bottom: var(--bottom-sheet-padding, var(--vaadin-padding-m, 1rem));
+}
+
+:where(.responsive-detail-layout-header) {
+  display: flex;
+  align-items: start;
+  gap: var(--vaadin-gap-s, 0.5rem);
+  padding-block: var(--vaadin-padding-s, 0.5rem);
+}
+
+:where(.responsive-detail-layout-header-text) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:where(.responsive-detail-layout-title) {
+  margin: 0;
+  font-size: var(--aura-font-size-xl, 1.5rem);
+}
+
+:where(.responsive-detail-layout-subtitle) {
+  color: var(--vaadin-text-color-secondary);
+  font-size: var(--aura-font-size-s, 0.875rem);
+}
+
+:where(.responsive-detail-layout-header-components) {
+  display: flex;
+  align-items: center;
+}
+
+/* display rules above must not show parts hidden from Java (setVisible) */
+:is(
+    .responsive-detail-layout-side,
+    .responsive-detail-layout-header,
+    .responsive-detail-layout-header *
+  )[hidden] {
+  display: none !important;
+}

@@ -7,6 +7,7 @@ import com.vaadin.flow.component.DomEvent;
 import com.vaadin.flow.component.EventData;
 import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.HasComponents;
+import com.vaadin.flow.component.HasStyle;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dependency.JsModule;
@@ -41,7 +42,7 @@ import java.util.Objects;
 @NpmPackage(value = "pure-web-bottom-sheet", version = "1.1.1")
 @JsModule("./bottom-sheet/bottom-sheet.js")
 @CssImport("./bottom-sheet/bottom-sheet.css")
-public class BottomSheet extends Component implements HasComponents, Focusable<BottomSheet> {
+public class BottomSheet extends Component implements HasComponents, HasStyle, Focusable<BottomSheet> {
 
     /**
      * The state of the sheet, as reported by {@link SnapPositionChangeEvent}.
@@ -253,6 +254,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the maximum height follows the content.
+     *
      * @return true if the maximum height follows the content
      * @see #setContentHeight(boolean)
      */
@@ -271,6 +274,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the content area scrolls separately.
+     *
      * @return true if the content area scrolls separately
      * @see #setNestedScroll(boolean)
      */
@@ -289,6 +294,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the nested scroll resize optimization is enabled.
+     *
      * @return true if the nested scroll resize optimization is enabled
      * @see #setNestedScrollOptimization(boolean)
      */
@@ -307,6 +314,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the content scrolls only when the sheet is fully expanded.
+     *
      * @return true if the content scrolls only when the sheet is fully expanded
      * @see #setExpandToScroll(boolean)
      */
@@ -365,6 +374,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the sheet closes when swiped down.
+     *
      * @return true if the sheet closes when swiped down
      * @see #setSwipeToDismiss(boolean)
      */
@@ -416,6 +427,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
     }
 
     /**
+     * Returns true if the sheet is in popover mode.
+     *
      * @return true if the sheet is in popover mode
      * @see #setPopover(boolean)
      */
@@ -501,6 +514,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
         }
 
         /**
+         * Returns whether the sheet is collapsed, partially or fully expanded.
+         *
          * @return whether the sheet is collapsed, partially or fully expanded
          */
         public SheetState getSheetState() {
@@ -531,6 +546,8 @@ public class BottomSheet extends Component implements HasComponents, Focusable<B
         }
 
         /**
+         * Returns true if the popover was shown, false if hidden.
+         *
          * @return true if the popover was shown, false if hidden
          */
         public boolean isOpen() {

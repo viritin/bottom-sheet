@@ -67,6 +67,7 @@ public class GridDetailView extends ResponsiveDetailLayout {
 
         PersonForm() {
             add(new FormLayout(name, email, country, role, birthDate));
+            setPadding(false);
         }
 
         void setPerson(Person person) {

@@ -24,7 +24,7 @@ jobs:
         run: mvn -B test-compile
 
       - name: Install browser dependencies for Playwright
-        run: mvn -B exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
+        run: mvn -B exec:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium webkit"
 
       # unit tests and the browser tests (*IT), headless
       - name: Build and test

@@ -64,7 +64,6 @@ public class ChatView extends VerticalLayout {
                 back.setAriaLabel("Close");
                 add(back, new H2("Comments"));
                 setAlignItems(FlexComponent.Alignment.CENTER);
-                setPadding(true);
             }
         }
 

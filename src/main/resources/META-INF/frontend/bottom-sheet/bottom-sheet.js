@@ -38,6 +38,21 @@ const mouseDragStyles = `
 
 const DRAG_THRESHOLD = 10;
 
+/*
+ * Focus ring only for keyboard focus, like in Vaadin components. The sheet is
+ * focusable (tabindex 0) and the web component draws an outline around the
+ * handle on :host(:focus-visible). Safari matches :focus-visible also when
+ * showModal() focuses the sheet after a mouse click, so the sheet gets the
+ * `focus-ring` attribute only when the latest interaction was the keyboard.
+ */
+const focusRingStyles = `
+  :host(:focus-visible:not([focus-ring])) .handle { outline: none; }
+`;
+
+let keyboardActive = false;
+document.addEventListener('keydown', () => (keyboardActive = true), true);
+document.addEventListener('pointerdown', () => (keyboardActive = false), true);
+
 class VaadinBottomSheet extends BottomSheet {
   static observedAttributes = [...BottomSheet.observedAttributes, 'mouse-drag'];
 
@@ -46,8 +61,10 @@ class VaadinBottomSheet extends BottomSheet {
   constructor() {
     super();
     const style = document.createElement('style');
-    style.textContent = mouseDragStyles;
+    style.textContent = mouseDragStyles + focusRingStyles;
     this.shadowRoot.append(style);
+    this.addEventListener('focus', () => this.toggleAttribute('focus-ring', keyboardActive));
+    this.addEventListener('blur', () => this.removeAttribute('focus-ring'));
     // Each scrollTop assignment while dragging fires scrollend, which would end
     // the nested scroll mode's scrolling state too early. Capture listeners run
     // before the component's own listener on the same element.

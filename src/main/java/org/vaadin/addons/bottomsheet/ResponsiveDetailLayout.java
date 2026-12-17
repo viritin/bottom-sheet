@@ -9,11 +9,11 @@ import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.HasSize;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.shared.Registration;
 import org.vaadin.firitin.util.ResizeObserver;
 
@@ -55,9 +55,34 @@ import java.util.Objects;
  * layout.addDetailDismissListener(e -> grid.deselectAll());
  * }</pre>
  * The layout is full size by default.
+ * <p>
+ * The appearance comes from a stylesheet with low specificity, so plain
+ * selectors in the application theme override it. The parts have these class
+ * names:
+ * <ul>
+ *     <li>{@code responsive-detail-layout}: the layout, with the attributes
+ *     {@code mode} ({@code side-by-side} or {@code bottom-sheet}) and
+ *     {@code detail-position} ({@code start} or {@code end})</li>
+ *     <li>{@code responsive-detail-layout-main}: the area of the main
+ *     component, which fills it unless it has a size of its own</li>
+ *     <li>{@code responsive-detail-layout-side}: the detail area in
+ *     side-by-side mode, and {@code responsive-detail-layout-side-content}
+ *     the scrolling area in it below the header</li>
+ *     <li>{@code responsive-detail-layout-sheet}: the bottom sheet dialog</li>
+ *     <li>{@code responsive-detail-layout-header}, with
+ *     {@code responsive-detail-layout-title},
+ *     {@code responsive-detail-layout-subtitle},
+ *     {@code responsive-detail-layout-header-components} and
+ *     {@code responsive-detail-layout-close}: the detail header, in the side
+ *     area or in the header of the sheet</li>
+ * </ul>
+ * The CSS custom properties {@code --responsive-detail-layout-detail-width}
+ * (also {@link #setDetailWidth(String)}) and {@code --bottom-sheet-padding}
+ * tune the side area.
  *
  * @serial exclude
  */
+@CssImport("./bottom-sheet/responsive-detail-layout.css")
 public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
 
     /**
@@ -91,6 +116,7 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     private Component main;
     private Component detail;
     private Mode mode;
+    private DetailPosition detailPosition;
     private boolean detailOpen = true;
     private int sideBySideMinWidth = DEFAULT_SIDE_BY_SIDE_MIN_WIDTH;
     private ResizeObserver resizeObserver;
@@ -101,9 +127,9 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
      * and {@link #setDetail(Component)}.
      */
     public ResponsiveDetailLayout() {
-        getContent().getStyle().setDisplay(Style.Display.FLEX).setOverflow(Style.Overflow.HIDDEN);
+        getContent().addClassName("responsive-detail-layout");
         getContent().add(mainArea, sideArea, sheet);
-        setSizeFull();
+        setDetailPosition(DetailPosition.END);
     }
 
     /**
@@ -119,8 +145,8 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
-     * Sets the main component. It is sized to fill its area, unless it has
-     * a size of its own.
+     * Sets the main component. The stylesheet sizes it to fill its area;
+     * a size set on the component itself takes precedence.
      *
      * @param main the main component, or null for none
      */
@@ -128,14 +154,13 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
         mainArea.removeAll();
         this.main = main;
         if (main != null) {
-            if (main instanceof HasSize sized && sized.getWidth() == null && sized.getHeight() == null) {
-                sized.setSizeFull();
-            }
             mainArea.add(main);
         }
     }
 
     /**
+     * Returns the main component.
+     *
      * @return the main component
      */
     public Component getMain() {
@@ -157,6 +182,8 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
+     * Returns the detail component.
+     *
      * @return the detail component
      */
     public Component getDetail() {
@@ -212,6 +239,9 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
+     * Returns true if the detail is shown, or will be shown once the size
+     * of the layout is known.
+     *
      * @return true if the detail is shown, or will be shown once the size
      * of the layout is known
      */
@@ -232,6 +262,8 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
+     * Returns true if the user can close the detail.
+     *
      * @return true if the user can close the detail
      * @see #setDetailDismissible(boolean)
      */
@@ -240,12 +272,18 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
-     * Sets the width of the detail in side-by-side mode. Default "400px".
+     * Sets the width of the detail in side-by-side mode. Default "400px",
+     * also settable with the CSS custom property
+     * {@code --responsive-detail-layout-detail-width}.
      *
-     * @param width a CSS width, e.g. "30%" or "400px"
+     * @param width a CSS width, e.g. "30%" or "400px", or null for the default
      */
     public void setDetailWidth(String width) {
-        sideArea.setWidth(width);
+        if (width == null) {
+            getContent().getStyle().remove("--responsive-detail-layout-detail-width");
+        } else {
+            getContent().getStyle().set("--responsive-detail-layout-detail-width", width);
+        }
     }
 
     /**
@@ -255,15 +293,18 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
      * @param position the side of the detail
      */
     public void setDetailPosition(DetailPosition position) {
-        sideArea.setPosition(position);
+        detailPosition = Objects.requireNonNull(position);
+        getContent().getElement().setAttribute("detail-position", position.name().toLowerCase());
         getContent().addComponentAtIndex(position == DetailPosition.START ? 0 : 1, sideArea);
     }
 
     /**
+     * Returns the side of the detail in side-by-side mode.
+     *
      * @return the side of the detail in side-by-side mode
      */
     public DetailPosition getDetailPosition() {
-        return sideArea.position;
+        return detailPosition;
     }
 
     /**
@@ -277,6 +318,8 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     }
 
     /**
+     * Returns the minimum width for side-by-side mode, in CSS pixels.
+     *
      * @return the minimum width for side-by-side mode, in CSS pixels
      */
     public int getSideBySideMinWidth() {
@@ -375,6 +418,7 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
             return;
         }
         this.mode = mode;
+        getContent().getElement().setAttribute("mode", mode.name().toLowerCase().replace('_', '-'));
         placeDetail();
         fireEvent(new ModeChangeEvent(this, mode));
     }
@@ -425,6 +469,8 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
         }
 
         /**
+         * Returns the new mode.
+         *
          * @return the new mode
          */
         public Mode getMode() {
@@ -449,8 +495,7 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
 
     private static class MainArea extends Div {
         MainArea() {
-            getStyle().setFlexGrow("1").setMinWidth("0").setPosition(Style.Position.RELATIVE);
-            setHeightFull();
+            addClassName("responsive-detail-layout-main");
         }
     }
 
@@ -461,33 +506,38 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
     private class DetailHeader extends Div {
         private final H2 title = new DetailTitle();
         private final Span subtitle = new DetailSubtitle();
-        private final Div extra = new Div();
+        private final Div extra = new HeaderComponents();
         private final Button close = new CloseButton();
 
         DetailHeader() {
-            addClassName("detail-header");
-            Div texts = new Div(title, subtitle);
-            texts.getStyle().setFlexGrow("1").setMinWidth("0");
-            extra.getStyle().setDisplay(Style.Display.FLEX).setAlignItems(Style.AlignItems.CENTER);
-            add(texts, extra, close);
-            getStyle().setDisplay(Style.Display.FLEX)
-                    .setAlignItems(Style.AlignItems.START)
-                    .setGap("var(--vaadin-gap-s, 0.5rem)")
-                    .setPadding("var(--vaadin-padding-s, 0.5rem) var(--vaadin-padding-m, 1rem)");
+            addClassName("responsive-detail-layout-header");
+            add(new HeaderText(), extra, close);
+        }
+
+        private class HeaderText extends Div {
+            HeaderText() {
+                addClassName("responsive-detail-layout-header-text");
+                add(title, subtitle);
+            }
         }
 
         private static class DetailTitle extends H2 {
             DetailTitle() {
+                addClassName("responsive-detail-layout-title");
                 setVisible(false);
-                getStyle().setMargin("0").setFontSize("var(--aura-font-size-xl, 1.5rem)");
             }
         }
 
         private static class DetailSubtitle extends Span {
             DetailSubtitle() {
+                addClassName("responsive-detail-layout-subtitle");
                 setVisible(false);
-                getStyle().setColor("var(--vaadin-text-color-secondary)")
-                        .setFontSize("var(--aura-font-size-s, 0.875rem)");
+            }
+        }
+
+        private static class HeaderComponents extends Div {
+            HeaderComponents() {
+                addClassName("responsive-detail-layout-header-components");
             }
         }
 
@@ -496,36 +546,19 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
                 super(VaadinIcon.CLOSE.create(), e -> dismissByUser());
                 addThemeVariants(ButtonVariant.TERTIARY);
                 setAriaLabel("Close");
-                addClassName("detail-close");
+                addClassName("responsive-detail-layout-close");
             }
         }
     }
 
     private static class SideArea extends Div {
         private final Div scroller = new Div();
-        private DetailPosition position = DetailPosition.END;
 
         SideArea() {
-            setWidth("400px");
-            setHeightFull();
+            addClassName("responsive-detail-layout-side");
+            scroller.addClassName("responsive-detail-layout-side-content");
             setVisible(false);
-            scroller.getStyle().setFlexGrow("1").setOverflow(Style.Overflow.AUTO);
             add(scroller);
-            getStyle().setFlexShrink("0")
-                    .setDisplay(Style.Display.FLEX)
-                    .setFlexDirection(Style.FlexDirection.COLUMN)
-                    .setBoxSizing(Style.BoxSizing.BORDER_BOX);
-            setPosition(DetailPosition.END);
-        }
-
-        void setPosition(DetailPosition position) {
-            this.position = position;
-            String border = "1px solid var(--vaadin-border-color-secondary, rgba(0, 0, 0, 0.1))";
-            if (position == DetailPosition.START) {
-                getStyle().setBorderRight(border).remove("border-left");
-            } else {
-                getStyle().setBorderLeft(border).remove("border-right");
-            }
         }
 
         void show(DetailHeader header, Component detail) {
@@ -541,6 +574,7 @@ public class ResponsiveDetailLayout extends Composite<Div> implements HasSize {
 
     private class DetailSheet extends BottomSheetDialog {
         DetailSheet() {
+            addClassName("responsive-detail-layout-sheet");
             getSheet().setNestedScroll(true);
             setSnapPoints("50%");
             setInitialSnapPoint("50%");

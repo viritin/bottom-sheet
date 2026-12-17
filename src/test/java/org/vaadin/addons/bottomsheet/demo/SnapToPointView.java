@@ -59,7 +59,6 @@ public class SnapToPointView extends VerticalLayout {
                 }
                 setWidthFull();
                 setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
-                setPadding(true);
             }
         }
     }

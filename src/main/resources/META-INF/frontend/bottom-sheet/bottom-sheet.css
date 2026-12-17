@@ -1,0 +1,129 @@
+/*
+ * Defaults of the add-on. The selectors are wrapped in :where() for low
+ * specificity, so plain selectors in the application theme override them.
+ */
+
+/* Vaadin theme integration: follow the theme's surface color by default. */
+:where(bottom-sheet) {
+  --sheet-background: var(--vaadin-background-color, #f2f2f2);
+}
+
+/*
+ * Stacking for sheets that are not in the top layer: inline sheets and
+ * non-modal dialogs (modal dialogs and popovers need no z-index). Without it
+ * the sheet would paint below fixed app chrome, such as the AppLayout navbar
+ * and drawer, whose z-index values vary between Vaadin versions and themes
+ * (e.g. 1 to 3). The default 10 puts the sheet above them. Vaadin's own
+ * overlays live in the top layer and stay above the sheet regardless.
+ * The non-modal dialog is a stacking context of its own (it is translated),
+ * so it needs the z-index itself, not just the sheet inside it.
+ */
+:where(bottom-sheet:not([popover]), bottom-sheet-dialog-manager > dialog:not(:modal)) {
+  z-index: var(--bottom-sheet-z-index, 10);
+}
+
+/*
+ * The AppLayout drawer opened in overlay mode (phones) is a menu the user
+ * just asked for: let it and its backdrop cover the sheet.
+ */
+:where(
+    :root:has(vaadin-app-layout[overlay][drawer-opened])
+      :is(bottom-sheet:not([popover]), bottom-sheet-dialog-manager > dialog:not(:modal))
+  ) {
+  z-index: 0;
+}
+
+/*
+ * Theme-aware spacing. Upstream pads only the content with 0.5rem; here the
+ * header, content and footer share the same inline padding so that slotted
+ * components line up. Override --bottom-sheet-padding to change it.
+ */
+:where(bottom-sheet)::part(header),
+:where(bottom-sheet)::part(footer) {
+  box-sizing: border-box;
+  padding-inline: var(--bottom-sheet-padding, var(--vaadin-padding-m, 1rem));
+}
+
+:where(bottom-sheet)::part(content) {
+  padding: 0 var(--bottom-sheet-padding, var(--vaadin-padding-m, 1rem))
+    var(--bottom-sheet-padding, var(--vaadin-padding-m, 1rem));
+}
+
+:where(bottom-sheet)::part(footer) {
+  padding-bottom: var(--vaadin-padding-s, 0.5rem);
+}
+
+/* Separate the sheet from a page of the same color. */
+:where(bottom-sheet)::part(sheet) {
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.15);
+}
+
+/*
+ * Popover mode (BottomSheet#setPopover(true)), adapted from the
+ * pure-web-bottom-sheet popover example.
+ */
+@property --bottom-sheet-popover-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:where(bottom-sheet[popover]) {
+  --bottom-sheet-transition: 0.5s ease-out;
+}
+
+:where(bottom-sheet[popover])::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+bottom-sheet[popover] {
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: auto;
+  top: auto;
+  background: none;
+  color: inherit;
+  scroll-timeline: --bottom-sheet-timeline y;
+  translate: 0 100vh;
+  transition:
+    --bottom-sheet-popover-open var(--bottom-sheet-transition),
+    translate var(--bottom-sheet-transition),
+    overlay var(--bottom-sheet-transition) allow-discrete,
+    display var(--bottom-sheet-transition) allow-discrete;
+}
+
+bottom-sheet[popover]::backdrop {
+  animation: bottom-sheet-backdrop-fade-in linear forwards;
+  animation-timeline: --bottom-sheet-timeline;
+  animation-range-end: 100vh;
+}
+
+@keyframes bottom-sheet-backdrop-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: calc(1 * var(--bottom-sheet-popover-open));
+  }
+}
+
+bottom-sheet[popover]:popover-open {
+  translate: 0 0;
+  --bottom-sheet-popover-open: 1;
+}
+
+@starting-style {
+  bottom-sheet[popover]:popover-open {
+    translate: 0 100vh;
+    --bottom-sheet-popover-open: 0;
+  }
+}
+
+bottom-sheet[popover]:not(:popover-open) {
+  display: none;
+}
+
+bottom-sheet[popover][data-sheet-state="collapsed"]:not(:popover-open) {
+  transition: none;
+}

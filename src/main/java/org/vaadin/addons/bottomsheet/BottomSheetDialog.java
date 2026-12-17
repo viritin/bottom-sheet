@@ -1,6 +1,7 @@
 package org.vaadin.addons.bottomsheet;
 
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.HasStyle;
 import com.vaadin.flow.component.ComponentEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.Tag;
@@ -25,7 +26,7 @@ import com.vaadin.flow.shared.Registration;
 @Tag("bottom-sheet-dialog-manager")
 @NpmPackage(value = "pure-web-bottom-sheet", version = "1.1.1")
 @JsModule("./bottom-sheet/bottom-sheet.js")
-public class BottomSheetDialog extends Component {
+public class BottomSheetDialog extends Component implements HasStyle {
 
     // The close transition of the dialog lasts 0.5s, detach after it.
     private static final int DETACH_DELAY_MS = 600;

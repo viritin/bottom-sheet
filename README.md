@@ -107,6 +107,36 @@ and `setSheetMaxHeight` / `setSheetBackground` / `setSheetBorderRadius`.
 Browser support follows the web component: Chrome/Edge 121+, Firefox 123+,
 Safari 18.2+.
 
+### Styling
+
+The appearance comes from the add-on's stylesheets, not from inline styles, so it can be
+overridden in the application theme. The default rules are wrapped in `:where()` (zero
+specificity): any plain selector wins, no `!important` needed. For example:
+
+```css
+.responsive-detail-layout-side { width: 30%; border: none; }
+.responsive-detail-layout-title { font-size: 1.25rem; }
+bottom-sheet::part(content) { padding: 0; }
+```
+
+`ResponsiveDetailLayout` parts have the class names `responsive-detail-layout` (with the
+attributes `mode="side-by-side|bottom-sheet"` and `detail-position="start|end"`),
+`responsive-detail-layout-main`, `-side`, `-side-content`, `-sheet`, `-header`, `-title`,
+`-subtitle`, `-header-components` and `-close`. `BottomSheet` and `BottomSheetDialog` implement
+`HasStyle`, so you can add your own class names, and the web component exposes the shadow parts
+`sheet`, `header`, `handle`, `content` and `footer`.
+
+These CSS custom properties tune the defaults:
+
+| Property | Default | Purpose |
+| --- | --- | --- |
+| `--bottom-sheet-padding` | `var(--vaadin-padding-m)` | Inline padding of the sheet header, content and footer (also the side panel of `ResponsiveDetailLayout`) |
+| `--responsive-detail-layout-detail-width` | `400px` | Width of the detail in side-by-side mode (also `setDetailWidth`) |
+| `--bottom-sheet-z-index` | `10` | Stacking of sheets that are not in the top layer (inline sheets, non-modal dialogs). Puts the sheet over the `AppLayout` navbar and drawer; an opened overlay drawer (phones) still covers the sheet |
+| `--sheet-background`, `--sheet-max-height`, `--sheet-border-radius` | | Properties of the web component itself, also settable from Java |
+
+Modal sheets and popover sheets live in the browser's top layer and need no z-index.
+
 ## Development
 
 Run `TestServer` from the IDE and open http://localhost:8080/ for the demos,

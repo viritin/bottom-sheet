@@ -51,7 +51,6 @@ public class FormView extends VerticalLayout {
                 });
                 save.addThemeVariants(ButtonVariant.PRIMARY);
                 add(save, new Button("Cancel", e -> close()));
-                setPadding(true);
             }
         }
     }

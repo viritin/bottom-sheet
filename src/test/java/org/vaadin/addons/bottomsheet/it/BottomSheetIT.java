@@ -126,6 +126,51 @@ public class BottomSheetIT {
         assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
     }
 
+    /**
+     * Safari matches :focus-visible when showModal() focuses the sheet after
+     * a mouse click, which drew a ring around the handle. Needs the WebKit
+     * system dependencies (playwright install --with-deps webkit) on Linux.
+     */
+    @Test
+    public void handleFocusRingOnlyForKeyboardInWebKit() {
+        assertHandleFocusRingOnlyForKeyboard(playwright.webkit());
+    }
+
+    @Test
+    public void handleFocusRingOnlyForKeyboardInChromium() {
+        assertHandleFocusRingOnlyForKeyboard(playwright.chromium());
+    }
+
+    private void assertHandleFocusRingOnlyForKeyboard(BrowserType type) {
+        try (Browser b = type.launch(new BrowserType.LaunchOptions().setHeadless(Boolean.getBoolean("headless")))) {
+            Page p = b.newPage();
+            p.navigate("http://localhost:" + port + "/dialog");
+            p.locator("h1").waitFor(new Locator.WaitForOptions().setTimeout(60000));
+            Locator openButton = p.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet")).first();
+            String focusedSheetState = """
+                    () => {
+                      const sheet = document.querySelector('bottom-sheet-dialog-manager dialog[open] bottom-sheet');
+                      return sheet && document.activeElement === sheet
+                        ? sheet.hasAttribute('focus-ring') + ' '
+                          + getComputedStyle(sheet.shadowRoot.querySelector('.handle')).outlineStyle
+                        : null;
+                    }""";
+
+            // opened with the mouse: no ring
+            openButton.click();
+            p.waitForFunction(focusedSheetState);
+            assertEquals("false none", p.evaluate(focusedSheetState), type.name() + " after a mouse click");
+            p.keyboard().press("Escape");
+            assertThat(p.locator("bottom-sheet-dialog-manager dialog[open]")).hasCount(0);
+
+            // opened with the keyboard: the ring shows where the focus is
+            openButton.focus();
+            p.keyboard().press("Enter");
+            p.waitForFunction(focusedSheetState);
+            assertEquals("true auto", p.evaluate(focusedSheetState), type.name() + " after Enter");
+        }
+    }
+
     @Test
     public void snapToPointReportsSnapPosition() {
         open("snap-to-point");
@@ -194,7 +239,7 @@ public class BottomSheetIT {
         assertThat(page.locator("dialog bottom-sheet vaadin-text-field").first()).isVisible();
 
         // swipe the sheet away with a mouse drag, the grid selection is cleared
-        var box = page.locator("dialog bottom-sheet .detail-header h2").boundingBox();
+        var box = page.locator("dialog bottom-sheet .responsive-detail-layout-title").boundingBox();
         page.mouse().move(box.x + 10, box.y - 20);
         page.mouse().down();
         page.mouse().move(box.x + 10, box.y + 700, new Mouse.MoveOptions().setSteps(20));
@@ -208,8 +253,8 @@ public class BottomSheetIT {
 
         // the X button in the detail header closes it and clears the selection
         page.locator("vaadin-grid-cell-content").getByText("Helmi Korhonen").first().click();
-        assertThat(page.locator(".detail-header h2")).hasText("Helmi Korhonen");
-        page.locator(".detail-close").click();
+        assertThat(page.locator(".responsive-detail-layout-title")).hasText("Helmi Korhonen");
+        page.locator(".responsive-detail-layout-close").click();
         assertThat(form).isHidden();
         assertThat(page.locator("vaadin-grid-row[selected]")).hasCount(0);
     }
@@ -235,6 +280,80 @@ public class BottomSheetIT {
         assertThat(page.locator("vaadin-notification-card").getByText("Sheet closed")).isVisible();
     }
 
+    /**
+     * The z-index values of the AppLayout parts vary between Vaadin versions
+     * and themes; e.g. in some the drawer has 3 also on desktop.
+     */
+    private static final String APP_LAYOUT_HIGHER_Z_INDEX = """
+            vaadin-app-layout::part(navbar), vaadin-app-layout::part(drawer) { z-index: 3; }
+            """;
+
+    @Test
+    public void nonModalSheetStacksOverNavbarButUnderOverlayDrawer() {
+        assertSheetOverNavbarButUnderOverlayDrawer(null);
+    }
+
+    @Test
+    public void nonModalSheetStacksOverNavbarButUnderOverlayDrawerWithHigherZIndex() {
+        assertSheetOverNavbarButUnderOverlayDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
+    }
+
+    private void assertSheetOverNavbarButUnderOverlayDrawer(String appCss) {
+        page.setViewportSize(400, 800);
+        open("app/grid-detail", "vaadin-grid");
+        if (appCss != null) {
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(appCss));
+        }
+        page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
+        waitForSheetDialogOpen();
+
+        // expand fully: the sheet must cover the navbar (sheet top is ~24px)
+        page.evaluate("document.querySelector('bottom-sheet-dialog-manager bottom-sheet').snapToPoint(2, {behavior: 'instant'})");
+        page.waitForFunction("""
+                () => {
+                  const hit = document.elementFromPoint(200, 40);
+                  return hit && hit.closest('bottom-sheet') !== null;
+                }""");
+
+        // the overlay drawer still opens over the sheet
+        page.locator("vaadin-side-nav-item").first().evaluate("e => e.closest('vaadin-app-layout').drawerOpened = true");
+        page.waitForFunction("""
+                () => {
+                  const hit = document.elementFromPoint(100, 700);
+                  return hit && hit.closest('bottom-sheet') === null;
+                }""");
+    }
+
+    @Test
+    public void nonModalSheetCoversDesktopDrawer() {
+        assertNonModalSheetCoversDesktopDrawer(null);
+    }
+
+    @Test
+    public void nonModalSheetCoversDesktopDrawerWithHigherZIndex() {
+        assertNonModalSheetCoversDesktopDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
+    }
+
+    /** On desktop the drawer is always there, with a transparent background in Aura. */
+    private void assertNonModalSheetCoversDesktopDrawer(String appCss) {
+        page.setViewportSize(1280, 720);
+        open("app/chat");
+        if (appCss != null) {
+            page.addStyleTag(new Page.AddStyleTagOptions().setContent(appCss));
+        }
+        assertThat(page.locator("vaadin-side-nav")).isVisible();
+        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet as non-modal")).click();
+        waitForSheetDialogOpen();
+        page.evaluate("document.querySelector('bottom-sheet-dialog-manager bottom-sheet').snapToPoint(2, {behavior: 'instant'})");
+        // a point in the drawer, over its menu items
+        page.waitForFunction("""
+                () => {
+                  const item = document.querySelector('vaadin-side-nav-item').getBoundingClientRect();
+                  const hit = document.elementFromPoint(item.left + 20, item.top + item.height / 2);
+                  return hit && hit.closest('bottom-sheet') !== null;
+                }""");
+    }
+
     @Test
     public void responsiveDetailLayoutIsSideBySideInAppLayoutOnDesktop() {
         page.setViewportSize(1280, 720);
@@ -242,6 +361,30 @@ public class BottomSheetIT {
         page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
         assertThat(page.locator("vaadin-text-field").first()).isVisible();
         assertThat(page.locator("dialog[open]")).hasCount(0);
+    }
+
+    @Test
+    public void responsiveDetailLayoutDefaultsAndAppCssOverrides() {
+        page.setViewportSize(1280, 720);
+        open("app/grid-detail", "vaadin-grid");
+        page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
+        Locator side = page.locator(".responsive-detail-layout-side");
+        assertThat(side).isVisible();
+
+        // defaults from the add-on stylesheet: the main component fills its area
+        assertEquals(400, side.boundingBox().width, 1);
+        double mainWidth = page.locator(".responsive-detail-layout-main").boundingBox().width;
+        assertEquals(mainWidth, page.locator("vaadin-grid").boundingBox().width, 1);
+
+        // a plain selector in the application CSS wins over the defaults
+        page.addStyleTag(new Page.AddStyleTagOptions().setContent("""
+                .responsive-detail-layout-side { width: 300px; border: none; }
+                .responsive-detail-layout-title { font-size: 40px; }
+                """));
+        assertEquals(300, side.boundingBox().width, 1);
+        assertEquals("40px", page.locator(".responsive-detail-layout-title")
+                .evaluate("e => getComputedStyle(e).fontSize"));
+        assertEquals("0px", side.evaluate("e => getComputedStyle(e).borderInlineStartWidth"));
     }
 
     @Test

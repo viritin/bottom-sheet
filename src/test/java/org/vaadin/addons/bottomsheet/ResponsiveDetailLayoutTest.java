@@ -54,12 +54,12 @@ class ResponsiveDetailLayoutTest {
         layout.setDetailTitle("Title");
         layout.setMode(Mode.BOTTOM_SHEET);
         assertTrue(layout.getSheet().getElement().getChildren()
-                .anyMatch(e -> "header".equals(e.getAttribute("slot")) && e.getClassList().contains("detail-header")));
+                .anyMatch(e -> "header".equals(e.getAttribute("slot")) && e.getClassList().contains("responsive-detail-layout-header")));
 
         layout.setMode(Mode.SIDE_BY_SIDE);
-        assertTrue(layout.getSheet().getElement().getChildren().noneMatch(e -> e.getClassList().contains("detail-header")));
+        assertTrue(layout.getSheet().getElement().getChildren().noneMatch(e -> e.getClassList().contains("responsive-detail-layout-header")));
         assertTrue(sideArea(detail).getElement().getChildren()
-                .anyMatch(e -> e.getClassList().contains("detail-header") && !e.hasAttribute("slot")));
+                .anyMatch(e -> e.getClassList().contains("responsive-detail-layout-header") && !e.hasAttribute("slot")));
     }
 
     @Test
@@ -78,10 +78,17 @@ class ResponsiveDetailLayoutTest {
     }
 
     @Test
-    void mainIsSizedFull() {
+    void sizesComeFromTheStylesheetNotInlineStyles() {
         Div main = new Div();
-        new ResponsiveDetailLayout(main, new Div());
-        assertEquals("100%", main.getWidth());
-        assertEquals("100%", main.getHeight());
+        ResponsiveDetailLayout layout = new ResponsiveDetailLayout(main, new Div());
+        assertNull(main.getWidth());
+        assertNull(main.getHeight());
+        assertNull(layout.getWidth());
+        assertNull(layout.getHeight());
+
+        layout.setDetailWidth("30%");
+        assertEquals("30%", layout.getElement().getStyle().get("--responsive-detail-layout-detail-width"));
+        layout.setDetailPosition(ResponsiveDetailLayout.DetailPosition.START);
+        assertEquals("start", layout.getElement().getAttribute("detail-position"));
     }
 }
