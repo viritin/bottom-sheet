@@ -41,6 +41,14 @@ public class BottomSheetIT {
                         .setHeadless(Boolean.getBoolean("headless"))
                 );
         page = browser.newPage();
+        // Copilot of the dev tools is in the top layer and may intercept clicks,
+        // e.g. on the side nav in CI. The dev tools stay on, Mopo reads JS errors from them.
+        page.addInitScript("""
+                document.addEventListener('DOMContentLoaded', () => {
+                  const style = document.createElement('style');
+                  style.textContent = 'copilot-main { pointer-events: none !important; }';
+                  document.head.append(style);
+                });""");
         page.setDefaultTimeout(10000); // die faster if needed
         mopo = new Mopo(page);
     }
