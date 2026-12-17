@@ -9,6 +9,17 @@
 }
 
 /*
+ * Safari: pure-web-bottom-sheet 1.1.1 sets `:host { display: inherit }` for
+ * WebKit only. A sheet slotted into a shadow root, such as directly in a
+ * VerticalLayout, inherits `display: contents` from the <slot>, gets no box
+ * and disappears with its scroll snapping. Light DOM styles win over :host.
+ * Popover sheets still hide with the more specific rule further down.
+ */
+:where(bottom-sheet) {
+  display: block;
+}
+
+/*
  * Stacking for sheets that are not in the top layer: inline sheets and
  * non-modal dialogs (modal dialogs and popovers need no z-index). Without it
  * the sheet would paint below fixed app chrome, such as the AppLayout navbar

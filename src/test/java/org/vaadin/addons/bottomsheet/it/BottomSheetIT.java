@@ -171,6 +171,33 @@ public class BottomSheetIT {
         }
     }
 
+    /**
+     * In WebKit the web component sets :host { display: inherit }, which
+     * made a sheet slotted directly into a VerticalLayout display: contents,
+     * i.e. invisible. Needs the WebKit system dependencies on Linux.
+     */
+    @Test
+    public void inlineSheetInLayoutIsRenderedInWebKit() {
+        assertInlineSheetInLayoutIsRendered(playwright.webkit());
+    }
+
+    @Test
+    public void inlineSheetInLayoutIsRenderedInChromium() {
+        assertInlineSheetInLayoutIsRendered(playwright.chromium());
+    }
+
+    private void assertInlineSheetInLayoutIsRendered(BrowserType type) {
+        try (Browser b = type.launch(new BrowserType.LaunchOptions().setHeadless(Boolean.getBoolean("headless")))) {
+            Page p = b.newPage();
+            p.navigate("http://localhost:" + port + "/non-dismissible");
+            p.locator("h1").waitFor(new Locator.WaitForOptions().setTimeout(60000));
+            // the sheet is slotted directly into the vaadin-vertical-layout
+            assertEquals("VAADIN-VERTICAL-LAYOUT", p.evaluate("document.querySelector('bottom-sheet').parentElement.tagName"));
+            assertEquals("block", p.evaluate("getComputedStyle(document.querySelector('bottom-sheet')).display"), type.name());
+            assertThat(p.locator("bottom-sheet h2").first()).isInViewport();
+        }
+    }
+
     @Test
     public void snapToPointReportsSnapPosition() {
         open("snap-to-point");
