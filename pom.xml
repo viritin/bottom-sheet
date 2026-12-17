@@ -8,7 +8,7 @@
     </parent>
     <groupId>in.virit</groupId>
     <artifactId>bottom-sheet</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1-SNAPSHOT</version>
     <name>Bottom Sheet for Vaadin</name>
     <packaging>jar</packaging>
     <description>A bottom sheet component for Vaadin Flow, wrapping the pure-web-bottom-sheet web component, and ResponsiveDetailLayout that shows a detail next to the main content on wide screens and in a resizable bottom sheet on phones.</description>
@@ -31,7 +31,7 @@
         <url>https://github.com/${github.account}/${github.project}</url>
         <connection>scm:git:git://github.com/${github.account}/${github.project}.git</connection>
         <developerConnection>scm:git:ssh://git@github.com:/${github.account}/${github.project}.git</developerConnection>
-        <tag>bottom-sheet-1.0.0</tag>
+        <tag>HEAD</tag>
     </scm>
     <issueManagement>
         <system>GitHub</system>
