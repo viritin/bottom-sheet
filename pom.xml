@@ -1,15 +1,14 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>in.virit.sb</groupId>
         <artifactId>viritin-addon-project-parent</artifactId>
         <version>0.0.11</version>
-        <relativePath/>
+        <relativePath />
     </parent>
     <groupId>in.virit</groupId>
     <artifactId>bottom-sheet</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>Bottom Sheet for Vaadin</name>
     <packaging>jar</packaging>
     <description>A bottom sheet component for Vaadin Flow, wrapping the pure-web-bottom-sheet web component, and ResponsiveDetailLayout that shows a detail next to the main content on wide screens and in a resizable bottom sheet on phones.</description>
@@ -32,7 +31,7 @@
         <url>https://github.com/${github.account}/${github.project}</url>
         <connection>scm:git:git://github.com/${github.account}/${github.project}.git</connection>
         <developerConnection>scm:git:ssh://git@github.com:/${github.account}/${github.project}.git</developerConnection>
-        <tag>HEAD</tag>
+        <tag>bottom-sheet-1.0.0</tag>
     </scm>
     <issueManagement>
         <system>GitHub</system>
