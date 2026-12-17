@@ -133,9 +133,13 @@ These CSS custom properties tune the defaults:
 | `--bottom-sheet-padding` | `var(--vaadin-padding-m)` | Inline padding of the sheet header, content and footer (also the side panel of `ResponsiveDetailLayout`) |
 | `--responsive-detail-layout-detail-width` | `400px` | Width of the detail in side-by-side mode (also `setDetailWidth`) |
 | `--bottom-sheet-z-index` | `10` | Stacking of sheets that are not in the top layer (inline sheets, non-modal dialogs). Puts the sheet over the `AppLayout` navbar and drawer; an opened overlay drawer (phones) still covers the sheet |
+| `--bottom-sheet-inset-start`, `--bottom-sheet-inset-top`, `--bottom-sheet-inset-bottom` | `AppLayout` offsets | Keeps non-modal sheets in the content area: next to a docked drawer, below the top navbar and above a touch-optimized bottom navbar. Inside `vaadin-app-layout` they follow its `--vaadin-app-layout-drawer-offset-left` and `--vaadin-app-layout-navbar-offset-top/bottom`; set them for other layouts |
 | `--sheet-background`, `--sheet-max-height`, `--sheet-border-radius` | | Properties of the web component itself, also settable from Java |
 
 Modal sheets and popover sheets live in the browser's top layer and need no z-index.
+A `BottomSheetDialog` opened without a parent is attached to the UI, outside the `AppLayout`,
+so a non-modal one spans the whole viewport. Add it to the view (e.g. `add(dialog)`) to keep it
+in the content area. `ResponsiveDetailLayout` does this for its sheet.
 
 ## Development
 

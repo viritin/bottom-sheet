@@ -315,17 +315,38 @@ public class BottomSheetIT {
             vaadin-app-layout::part(navbar), vaadin-app-layout::part(drawer) { z-index: 3; }
             """;
 
-    @Test
-    public void nonModalSheetStacksOverNavbarButUnderOverlayDrawer() {
-        assertSheetOverNavbarButUnderOverlayDrawer(null);
+    /** Whether the topmost element at the center of the selected element's box is in it. */
+    private static final String HIT_AT_CENTER = """
+            ([selector, root]) => {
+              const host = root ? document.querySelector(root).shadowRoot : document;
+              const r = host.querySelector(selector).getBoundingClientRect();
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return { hit: hit ? hit.localName : null, inSheet: !!(hit && hit.closest('bottom-sheet')) };
+            }""";
+
+    private double num(String expression) {
+        return ((Number) page.evaluate(expression)).doubleValue();
+    }
+
+    private void expandSheetFully() {
+        page.evaluate("""
+                () => { const s = document.querySelector('bottom-sheet');
+                  const max = s.shadowRoot.querySelector('slot[name=snap]').assignedElements().length + 1;
+                  s.snapToPoint(max, {behavior: 'instant'}); }""");
+        page.waitForTimeout(300);
     }
 
     @Test
-    public void nonModalSheetStacksOverNavbarButUnderOverlayDrawerWithHigherZIndex() {
-        assertSheetOverNavbarButUnderOverlayDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
+    public void sheetStaysBelowTopNavbarAndUnderOverlayDrawerOnPhone() {
+        assertSheetBelowTopNavbarAndUnderOverlayDrawer(null);
     }
 
-    private void assertSheetOverNavbarButUnderOverlayDrawer(String appCss) {
+    @Test
+    public void sheetStaysBelowTopNavbarAndUnderOverlayDrawerOnPhoneWithHigherZIndex() {
+        assertSheetBelowTopNavbarAndUnderOverlayDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
+    }
+
+    private void assertSheetBelowTopNavbarAndUnderOverlayDrawer(String appCss) {
         page.setViewportSize(400, 800);
         open("app/grid-detail", "vaadin-grid");
         if (appCss != null) {
@@ -333,17 +354,22 @@ public class BottomSheetIT {
         }
         page.locator("vaadin-grid-cell-content").getByText("Eero Korhonen").first().click();
         waitForSheetDialogOpen();
+        expandSheetFully();
 
-        // expand fully: the sheet must cover the navbar (sheet top is ~24px)
-        page.evaluate("document.querySelector('bottom-sheet-dialog-manager bottom-sheet').snapToPoint(2, {behavior: 'instant'})");
-        page.waitForFunction("""
-                () => {
-                  const hit = document.elementFromPoint(200, 40);
-                  return hit && hit.closest('bottom-sheet') !== null;
-                }""");
+        // the fully expanded sheet ends below the navbar, the drawer toggle stays usable
+        double navbarBottom = num(
+                "document.querySelector('vaadin-app-layout').shadowRoot.querySelector('#navbarTop').getBoundingClientRect().bottom");
+        double sheetTop = num(
+                "document.querySelector('bottom-sheet').shadowRoot.querySelector('.sheet').getBoundingClientRect().top");
+        assertTrue(sheetTop >= navbarBottom - 1, "sheet top " + sheetTop + " under navbar bottom " + navbarBottom);
+        assertEquals("vaadin-drawer-toggle", ((java.util.Map<?, ?>) page.evaluate(HIT_AT_CENTER,
+                java.util.List.of("vaadin-drawer-toggle", ""))).get("hit"));
+        // ...and the sheet is still above the page content
+        assertEquals(true, ((java.util.Map<?, ?>) page.evaluate(HIT_AT_CENTER,
+                java.util.List.of("bottom-sheet .responsive-detail-layout-title", ""))).get("inSheet"));
 
-        // the overlay drawer still opens over the sheet
-        page.locator("vaadin-side-nav-item").first().evaluate("e => e.closest('vaadin-app-layout').drawerOpened = true");
+        // the overlay drawer opens over the sheet
+        page.locator("vaadin-drawer-toggle").click();
         page.waitForFunction("""
                 () => {
                   const hit = document.elementFromPoint(100, 700);
@@ -352,33 +378,56 @@ public class BottomSheetIT {
     }
 
     @Test
-    public void nonModalSheetCoversDesktopDrawer() {
-        assertNonModalSheetCoversDesktopDrawer(null);
+    public void inlineSheetStaysNextToDesktopDrawer() {
+        assertInlineSheetNextToDesktopDrawer(null);
     }
 
     @Test
-    public void nonModalSheetCoversDesktopDrawerWithHigherZIndex() {
-        assertNonModalSheetCoversDesktopDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
+    public void inlineSheetStaysNextToDesktopDrawerWithHigherZIndex() {
+        assertInlineSheetNextToDesktopDrawer(APP_LAYOUT_HIGHER_Z_INDEX);
     }
 
     /** On desktop the drawer is always there, with a transparent background in Aura. */
-    private void assertNonModalSheetCoversDesktopDrawer(String appCss) {
+    private void assertInlineSheetNextToDesktopDrawer(String appCss) {
         page.setViewportSize(1280, 720);
-        open("app/chat");
+        open("app/non-dismissible");
         if (appCss != null) {
             page.addStyleTag(new Page.AddStyleTagOptions().setContent(appCss));
         }
         assertThat(page.locator("vaadin-side-nav")).isVisible();
-        page.locator("vaadin-button", new Page.LocatorOptions().setHasText("Open sheet as non-modal")).click();
-        waitForSheetDialogOpen();
-        page.evaluate("document.querySelector('bottom-sheet-dialog-manager bottom-sheet').snapToPoint(2, {behavior: 'instant'})");
-        // a point in the drawer, over its menu items
+        expandSheetFully();
+
+        double drawerRight = num(
+                "document.querySelector('vaadin-app-layout').shadowRoot.querySelector('#drawer').getBoundingClientRect().right");
+        double sheetLeft = num("document.querySelector('bottom-sheet').getBoundingClientRect().left");
+        assertTrue(sheetLeft >= drawerRight - 1, "sheet left " + sheetLeft + " next to drawer right " + drawerRight);
+        // the menu is usable and the sheet is on top of the page content
+        assertEquals("vaadin-side-nav-item", ((java.util.Map<?, ?>) page.evaluate(HIT_AT_CENTER,
+                java.util.List.of("vaadin-side-nav-item", ""))).get("hit"));
+        assertEquals(true, ((java.util.Map<?, ?>) page.evaluate(HIT_AT_CENTER,
+                java.util.List.of("bottom-sheet h2", ""))).get("inSheet"));
+    }
+
+    @Test
+    public void inlineSheetStaysAboveTouchOptimizedBottomNavbar() {
+        page.setViewportSize(400, 800);
+        open("app/non-dismissible");
+        // touch-optimized mode needs a coarse pointer, force it and move the toggle to the bottom navbar
+        page.addStyleTag(new Page.AddStyleTagOptions().setContent(
+                "vaadin-app-layout { --vaadin-app-layout-touch-optimized: true; }"));
+        page.evaluate("document.querySelector('vaadin-drawer-toggle').setAttribute('slot', 'navbar touch-optimized')");
+        page.waitForFunction("document.querySelector('vaadin-drawer-toggle').getAttribute('slot') === 'navbar-bottom'");
+        expandSheetFully();
+
         page.waitForFunction("""
                 () => {
-                  const item = document.querySelector('vaadin-side-nav-item').getBoundingClientRect();
-                  const hit = document.elementFromPoint(item.left + 20, item.top + item.height / 2);
-                  return hit && hit.closest('bottom-sheet') !== null;
+                  const navbar = document.querySelector('vaadin-app-layout').shadowRoot.querySelector('#navbarBottom');
+                  const sheet = document.querySelector('bottom-sheet').getBoundingClientRect();
+                  return navbar.getBoundingClientRect().height > 0
+                    && sheet.bottom <= navbar.getBoundingClientRect().top + 1;
                 }""");
+        assertEquals("vaadin-drawer-toggle", ((java.util.Map<?, ?>) page.evaluate(HIT_AT_CENTER,
+                java.util.List.of("vaadin-drawer-toggle", ""))).get("hit"));
     }
 
     @Test

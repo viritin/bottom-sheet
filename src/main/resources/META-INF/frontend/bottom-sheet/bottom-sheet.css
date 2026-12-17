@@ -45,6 +45,26 @@
 }
 
 /*
+ * Keep sheets that are not in the top layer in the content area: next to a
+ * docked AppLayout drawer, above a bottom navbar (touch-optimized) and below
+ * the top navbar, so the app's navigation stays usable. vaadin-app-layout
+ * publishes the size of its chrome as inherited custom properties; outside
+ * of it the fallbacks keep the upstream full-viewport placement. Other
+ * layouts can set the --bottom-sheet-inset-* properties instead.
+ *
+ * A BottomSheetDialog opened without a parent is attached to the UI, outside
+ * the AppLayout, and spans the whole viewport; add it to the view to have it
+ * respect the layout. Modal sheets cover everything by design.
+ */
+:where(bottom-sheet:not([popover], dialog:modal > bottom-sheet)) {
+  --_bottom-sheet-inset-top: var(--bottom-sheet-inset-top, var(--vaadin-app-layout-navbar-offset-top, 0px));
+  --_bottom-sheet-inset-bottom: var(--bottom-sheet-inset-bottom, var(--vaadin-app-layout-navbar-offset-bottom, 0px));
+  inset-inline-start: var(--bottom-sheet-inset-start, var(--vaadin-app-layout-drawer-offset-left, 0px));
+  bottom: max(env(keyboard-inset-height, 0px), var(--_bottom-sheet-inset-bottom));
+  --sheet-max-height: calc(100dvh - 24px - var(--_bottom-sheet-inset-top) - var(--_bottom-sheet-inset-bottom));
+}
+
+/*
  * Theme-aware spacing. Upstream pads only the content with 0.5rem; here the
  * header, content and footer share the same inline padding so that slotted
  * components line up. Override --bottom-sheet-padding to change it.
