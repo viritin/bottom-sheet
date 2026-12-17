@@ -1,5 +1,8 @@
 # Bottom Sheet for Vaadin
 
+<img width="370" height="744" alt="Screenshot 2026-12-17 at 21 22 14" src="https://github.com/user-attachments/assets/489a0a91-b059-4f7f-815f-49ff3010b959" />
+
+
 A Vaadin Flow wrapper for [pure-web-bottom-sheet](https://github.com/viliket/pure-web-bottom-sheet),
 a bottom sheet web component that moves with native CSS scroll snapping and
 uses the native `<dialog>` element and Popover API.
