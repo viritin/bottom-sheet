@@ -22,7 +22,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Browser tests against the demo views. Headed by default, run with
  * -Dheadless=true for CI.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// Vaadin dev tools (Copilot) are in the top layer and intercepted clicks in
+// CI; JS errors are read from the browser console with Mopo instead.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "vaadin.devmode.devTools.enabled=false")
 public class BottomSheetIT {
 
     @Value("${local.server.port}")
@@ -41,14 +44,6 @@ public class BottomSheetIT {
                         .setHeadless(Boolean.getBoolean("headless"))
                 );
         page = browser.newPage();
-        // Copilot of the dev tools is in the top layer and may intercept clicks,
-        // e.g. on the side nav in CI. The dev tools stay on, Mopo reads JS errors from them.
-        page.addInitScript("""
-                document.addEventListener('DOMContentLoaded', () => {
-                  const style = document.createElement('style');
-                  style.textContent = 'copilot-main { pointer-events: none !important; }';
-                  document.head.append(style);
-                });""");
         page.setDefaultTimeout(10000); // die faster if needed
         mopo = new Mopo(page);
     }
@@ -84,20 +79,23 @@ public class BottomSheetIT {
 
     @Test
     public void smokeTestAllTestUIs() {
+        mopo.trackClientSideErrors();
         String rootUrl = "http://localhost:" + port + "/";
         mopo.getViewsReportedByDevMode(browser, rootUrl).forEach(viewName -> {
             page.navigate(rootUrl + viewName);
-            mopo.assertNoJsErrors();
+            mopo.waitForConnectionToSettle();
+            mopo.failOnClientSideErrors();
             System.out.println("Checked %s and it contained no JS errors.".formatted(viewName));
         });
     }
 
     @Test
     public void smokeTestAppLayoutViews() {
+        mopo.trackClientSideErrors();
         Demos.ALL.forEach(demo -> {
             open(demo.appPath(), "vaadin-side-nav-item[current]");
             assertThat(page.locator("vaadin-side-nav-item[current]")).hasAttribute("path", demo.appPath());
-            mopo.assertNoJsErrors();
+            mopo.failOnClientSideErrors();
         });
     }
 
